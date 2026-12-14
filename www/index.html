@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>付箋ホワイトボード</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700&family=Yomogi&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --font-main: 'Noto Sans JP', sans-serif;
+    }
+    body.handwriting {
+      --font-main: 'Yomogi', cursive, sans-serif;
+    }
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+    body {
+      margin: 0; padding: 0;
+      font-family: var(--font-main);
+      background: #f4f6f8;
+      color: #222;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    header {
+      background: #ffffff;
+      border-bottom: 2px solid #dfe3e8;
+      padding: 8px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      z-index: 10;
+    }
+    header h1 { font-size: 16px; margin: 0; }
+    .header-btns button {
+      background: #eef2f6;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      padding: 5px 10px;
+      font-size: 12px;
+      font-family: inherit;
+    }
+    #board {
+      flex: 1;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    /* 上半分：分ける欄 */
+    #categorized-area {
+      height: 44%;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      border-bottom: 2px dashed #94a3b8;
+      background: #ffffff;
+    }
+    .zone {
+      border-right: 1px solid #e2e8f0;
+      padding: 6px;
+      position: relative;
+    }
+    .zone:last-child { border-right: none; }
+    .zone-title {
+      font-size: 12px;
+      font-weight: bold;
+      color: #475569;
+      background: #f1f5f9;
+      padding: 3px 6px;
+      border-radius: 4px;
+      text-align: center;
+      display: block;
+    }
+    /* 下半分：自由欄 */
+    #free-area {
+      flex: 1;
+      position: relative;
+      background-color: #ffffff;
+      background-image: radial-gradient(#cbd5e1 1px, transparent 1px);
+      background-size: 16px 16px;
+    }
+    .free-label {
+      position: absolute;
+      top: 6px; left: 8px;
+      font-size: 11px;
+      color: #94a3b8;
+      pointer-events: none;
+    }
+    /* 付箋スタイル */
+    .note {
+      position: absolute;
+      width: 118px;
+      min-height: 78px;
+      padding: 8px;
+      border-radius: 3px;
+      box-shadow: 2px 4px 8px rgba(0,0,0,0.16);
+      font-size: 13px;
+      line-height: 1.35;
+      word-break: break-word;
+      touch-action: none;
+      transition: transform 0.1s;
+    }
+    .note.yellow { background: #fef08a; border-top: 6px solid #facc15; }
+    .note.pink   { background: #fbcfe8; border-top: 6px solid #f472b6; }
+    .note.blue   { background: #bae6fd; border-top: 6px solid #38bdf8; }
+    .note.green  { background: #bbf7d0; border-top: 6px solid #4ade80; }
+    .note-due {
+      margin-top: 6px;
+      font-size: 10px;
+      font-weight: bold;
+      color: #334155;
+      background: rgba(255,255,255,0.6);
+      padding: 2px 4px;
+      border-radius: 3px;
+      display: inline-block;
+    }
+    .note-due.overdue { color: #dc2626; background: #fee2e2; }
+    /* 追加ボタン */
+    #add-btn {
+      position: fixed;
+      right: 18px;
+      bottom: 22px;
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      background: #2563eb;
+      color: #fff;
+      font-size: 28px;
+      border: none;
+      box-shadow: 0 4px 12px rgba(37,99,235,0.4);
+      z-index: 20;
+    }
+    /* モーダル */
+    #modal-bg {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.45);
+      z-index: 50;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    #modal {
+      background: #fff;
+      width: 100%;
+      max-width: 360px;
+      border-radius: 12px;
+      padding: 16px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+    }
+    #modal label { display: block; font-size: 12px; font-weight: bold; margin: 10px 0 4px; color: #475569; }
+    #modal textarea, #modal input, #modal select {
+      width: 100%;
+      padding: 8px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      font-size: 14px;
+      font-family: inherit;
+    }
+    .color-row { display: flex; gap: 10px; margin-top: 4px; }
+    .color-opt {
+      width: 30px; height: 30px; border-radius: 50%;
+      border: 2px solid transparent;
+    }
+    .color-opt.selected { border-color: #0f172a; transform: scale(1.1); }
+    .modal-actions {
+      display: flex; justify-content: space-between; margin-top: 16px; gap: 8px;
+    }
+    .modal-actions button {
+      flex: 1; padding: 10px; border: none; border-radius: 6px; font-weight: bold; font-size: 14px;
+    }
+    #btn-delete { background: #fee2e2; color: #dc2626; }
+    #btn-cancel { background: #e2e8f0; color: #334155; }
+    #btn-save   { background: #2563eb; color: #fff; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>📋 付箋ボード</h1>
+    <div class="header-btns">
+      <button id="toggle-font">フォント切替: 標準</button>
+    </div>
+  </header>
+
+  <div id="board">
+    <!-- 分ける欄 -->
+    <div id="categorized-area">
+      <div class="zone"><span class="zone-title" data-zone="0">今日</span></div>
+      <div class="zone"><span class="zone-title" data-zone="1">今週</span></div>
+      <div class="zone"><span class="zone-title" data-zone="2">そのうち</span></div>
+    </div>
+    <!-- 自由欄 -->
+    <div id="free-area">
+      <span class="free-label">自由スペース（ドラッグで自由に配置）</span>
+    </div>
+  </div>
+
+  <button id="add-btn">＋</button>
+
+  <!-- 編集・新規作成モーダル -->
+  <div id="modal-bg">
+    <div id="modal">
+      <label>予定・メモ内容</label>
+      <textarea id="note-text" rows="3" placeholder="例：レポート提出、買い物など"></textarea>
+
+      <label>付箋の色</label>
+      <div class="color-row">
+        <div class="color-opt selected" data-color="yellow" style="background:#fef08a;"></div>
+        <div class="color-opt" data-color="pink" style="background:#fbcfe8;"></div>
+        <div class="color-opt" data-color="blue" style="background:#bae6fd;"></div>
+        <div class="color-opt" data-color="green" style="background:#bbf7d0;"></div>
+      </div>
+
+      <label>期限時間（任意）</label>
+      <input type="datetime-local" id="note-due" />
+
+      <label>通知タイミング</label>
+      <select id="note-notify">
+        <option value="none">通知なし</option>
+        <option value="10m">10分前</option>
+        <option value="1h">1時間前</option>
+        <option value="1d">前日（24時間前）</option>
+      </select>
+
+      <div class="modal-actions">
+        <button id="btn-delete">削除</button>
+        <button id="btn-cancel">閉じる</button>
+        <button id="btn-save">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
