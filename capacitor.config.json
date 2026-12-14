@@ -1,0 +1,6 @@
+{
+  "appId": "com.example.stickyboard",
+  "appName": "付箋ボード",
+  "webDir": "www",
+  "bundledWebRuntime": false
+}
